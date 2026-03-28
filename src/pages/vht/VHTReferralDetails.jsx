@@ -1,0 +1,144 @@
+// File: src/pages/vht/VHTReferralDetails.jsx
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import api from "../../api/axios";
+
+export default function VHTReferralDetails() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [referral, setReferral] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchReferral = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await api.get(`/api/v1/referrals/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setReferral(res.data);
+      } catch (err) {
+        console.error("Error loading referral:", err.response?.data || err);
+        setError("Failed to load referral details");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchReferral();
+  }, [id]);
+
+  if (loading) return <p>Loading referral details…</p>;
+  if (error) return <p style={{ color: "red" }}>{error}</p>;
+  if (!referral) return <p>Referral not found.</p>;
+
+  return (
+    <div style={{ maxWidth: "600px" }}>
+      <h2>Referral Details</h2>
+
+      <div
+        style={{
+          border: "1px solid #ccc",
+          borderRadius: "8px",
+          padding: "16px",
+          marginBottom: "16px",
+        }}
+      >
+        <p><strong>Referral ID:</strong> {referral.id}</p>
+        <p><strong>Screening ID:</strong> {referral.screening_id}</p>
+        <p><strong>Facility:</strong> {referral.referred_to_facility}</p>
+        <p><strong>Reason:</strong> {referral.reason || "—"}</p>
+
+        <p>
+          <strong>Status:</strong>{" "}
+          <span
+            style={{
+              color:
+                referral.status === "PENDING"
+                  ? "orange"
+                  : referral.status === "APPROVED"
+                  ? "green"
+                  : "red",
+            }}
+          >
+            {referral.status}
+          </span>
+        </p>
+
+        <p>
+          <strong>Created:</strong>{" "}
+          {new Date(referral.created_at).toLocaleString()}
+        </p>
+      </div>
+
+      {/* START FOLLOW-UP BUTTON */}
+      <button
+        onClick={() => navigate(`/vht/followups/start/${referral.id}`)}
+        style={{
+          background: "green",
+          color: "white",
+          border: "none",
+          padding: "8px 14px",
+          borderRadius: "4px",
+          cursor: "pointer",
+          marginBottom: "16px",
+        }}
+      >
+        Start Follow‑Up
+      </button>
+
+      {/* FOLLOW-UP HISTORY */}
+      <h3>Follow‑Up History</h3>
+
+      {(!referral.followups || referral.followups.length === 0) && (
+        <p>No follow‑ups recorded yet.</p>
+      )}
+
+      <ul style={{ listStyle: "none", padding: 0 }}>
+        {referral.followups?.map((fu) => (
+          <li
+            key={fu.id}
+            style={{
+              border: "1px solid #ddd",
+              borderRadius: "8px",
+              padding: "12px",
+              marginBottom: "12px",
+            }}
+          >
+            <p><strong>Visit Date:</strong> {fu.visit_date}</p>
+            <p><strong>Adherence:</strong> {fu.adherence_status || "—"}</p>
+            <p><strong>Symptoms:</strong> {fu.symptoms_status || "—"}</p>
+            <p><strong>Notes:</strong> {fu.notes || "—"}</p>
+          </li>
+        ))}
+      </ul>
+
+      {/* SCREENING INFORMATION */}
+      <h3>Screening Information</h3>
+
+      <div
+        style={{
+          border: "1px solid #ddd",
+          borderRadius: "8px",
+          padding: "12px",
+          marginTop: "12px",
+        }}
+      >
+        <p><strong>Cough:</strong> {referral.screening.cough ? "Yes" : "No"}</p>
+        <p><strong>Fever:</strong> {referral.screening.fever ? "Yes" : "No"}</p>
+        <p><strong>Night Sweats:</strong> {referral.screening.night_sweats ? "Yes" : "No"}</p>
+        <p><strong>Weight Loss:</strong> {referral.screening.weight_loss ? "Yes" : "No"}</p>
+        <p><strong>HIV Status:</strong> {referral.screening.hiv_status || "Unknown"}</p>
+
+        <p>
+          <strong>Risk Score:</strong>{" "}
+          <span style={{ fontWeight: "bold" }}>
+            {referral.screening.risk_score}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}
